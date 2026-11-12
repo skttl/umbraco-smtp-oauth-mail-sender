@@ -26,9 +26,30 @@ public sealed class EmailSender : IEmailSender
         _clients = clients;
     }
 
-    public bool CanSendRequiredEmail() => true;
+#if UMBRACO_19
+    public bool IsEmailConfigured() => true;
 
-#if !UMBRACO_18
+    public async Task<bool> IsEmailAvailableAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            var token = await _credential.GetTokenAsync(new TokenRequestContext(["https://outlook.office365.com/.default"]), timeout.Token);
+            using var client = _clients();
+            await client.ConnectAsync(_options.Host!, _options.Port, (SecureSocketOptions)(int)_options.SecureSocketOptions, timeout.Token);
+            await client.AuthenticateAsync(new SaslMechanismOAuth2(_options.Username!, token.Token), timeout.Token);
+            await client.DisconnectAsync(true, timeout.Token);
+            return true;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { return false; }
+    }
+#else
+    public bool CanSendRequiredEmail() => true;
+#endif
+
+#if UMBRACO_13 || UMBRACO_17
     public Task SendAsync(EmailMessage message, string emailType) => SendInternalAsync(message, emailType, false, null);
     public Task SendAsync(EmailMessage message, string emailType, bool enableNotification) => SendInternalAsync(message, emailType, enableNotification, null);
 #endif
@@ -39,7 +60,7 @@ public sealed class EmailSender : IEmailSender
 
     private async Task SendInternalAsync(EmailMessage message, string emailType, bool enableNotification, TimeSpan? expires)
     {
-#if UMBRACO_18
+#if UMBRACO_18 || UMBRACO_19
         expires ??= _options.EmailExpiration;
 #endif
         if (expires <= TimeSpan.Zero) throw new OperationCanceledException("The email has expired.");

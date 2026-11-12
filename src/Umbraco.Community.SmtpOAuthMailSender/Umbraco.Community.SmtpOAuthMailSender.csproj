@@ -17,6 +17,7 @@
     <PackageReference Include="Umbraco.Cms.Core" Version="[13.0.0,14.0.0)" Condition="'$(UmbracoMajor)' == '13'" />
     <PackageReference Include="Umbraco.Cms.Core" Version="[17.0.0,18.0.0)" Condition="'$(UmbracoMajor)' == '17'" />
     <PackageReference Include="Umbraco.Cms.Core" Version="[18.0.0,19.0.0)" Condition="'$(UmbracoMajor)' == '18'" />
+    <PackageReference Include="Umbraco.Cms.Core" Version="[19.0.0-rc1,20.0.0)" Condition="'$(UmbracoMajor)' == '19'" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="MailKit" Version="4.18.1" />
     <InternalsVisibleTo Include="Umbraco.Community.SmtpOAuthMailSender.Tests" />
@@ -28,7 +29,7 @@
     <None Include="../../appsettings-schema.Umbraco.Community.SmtpOAuthMailSender.json" Pack="true" PackagePath="appsettings-schema.Umbraco.Community.SmtpOAuthMailSender.json" />
     <None Include="../../buildTransitive/Umbraco.Community.SmtpOAuthMailSender.targets" Pack="true" PackagePath="buildTransitive/Umbraco.Community.SmtpOAuthMailSender.targets" />
   </ItemGroup>
-  <Target Name="ValidateUmbracoMajor" BeforeTargets="PrepareForBuild" Condition="'$(UmbracoMajor)' != '13' and '$(UmbracoMajor)' != '17' and '$(UmbracoMajor)' != '18'">
-    <Error Text="UmbracoMajor must be 13, 17 or 18." />
+  <Target Name="ValidateUmbracoMajor" BeforeTargets="PrepareForBuild" Condition="'$(UmbracoMajor)' != '13' and '$(UmbracoMajor)' != '17' and '$(UmbracoMajor)' != '18' and '$(UmbracoMajor)' != '19'">
+    <Error Text="UmbracoMajor must be 13, 17, 18 or 19." />
   </Target>
 </Project>

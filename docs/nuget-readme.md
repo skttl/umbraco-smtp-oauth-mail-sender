@@ -13,9 +13,10 @@ Choose a version matching Umbraco:
 | 13 | 13.x.x | .NET 8 | [13.0.0,14.0.0) |
 | 17 | 17.x.x | .NET 10 | [17.0.0,18.0.0) |
 | 18 | 18.x.x | .NET 10 | [18.0.0,19.0.0) |
+| 19 RC | 19.0.0-rc1 | .NET 11 | [19.0.0-rc1,20.0.0) |
 
 ```sh
-dotnet add package Umbraco.Community.SmtpOAuthMailSender --version 18.0.0
+dotnet add package Umbraco.Community.SmtpOAuthMailSender --version 19.0.0-rc1
 ```
 
 Installation requires no Program.cs changes. The composer activates this sender only when `Umbraco:CMS:Global:Smtp:OAuth` exists. Without that section, Umbraco's existing sender remains registered. Configure only one of Graph and OAuth. NuGet may warn rather than reject an incompatible version when the application directly overrides dependencies.
@@ -69,11 +70,13 @@ Follow [Microsoft's client credentials SMTP instructions](https://learn.microsof
 
 Open Umbraco's Health Checks, Configuration group, and run the SMTP OAuth mail sender check. It validates settings and requests an access token with a ten-second timeout. A token may come from the credential cache. A success confirms configuration and token acquisition only; it does not prove mailbox authorization, SMTP connectivity or delivery. No test mail is sent and provider exception details are hidden. When unconfigured, the check reports that the sender is inactive. Invalid startup configuration can prevent the application starting; correct it before attempting to use the backoffice.
 
+On Umbraco 19, IsEmailConfigured checks configuration without I/O. IsEmailAvailableAsync requests an OAuth token and connects and authenticates to SMTP with a ten-second timeout, without sending mail. It returns false on failure and propagates caller cancellation. A successful connection does not prove delivery or Send As permission.
+
 The sender preserves plain text/HTML, named addresses, Cc/Bcc/ReplyTo and attachments. Attachment streams are read from their current position and remain owned by the caller. With enableNotification, SendEmailNotification runs first; HandleEmail suppresses delivery. Notifications describe the original message, following Umbraco's handled-notification contract.
 
 Each send opens and disposes a MailKit connection. An authentication, TLS or send failure propagates. A failed SMTP QUIT after successful send does not turn an accepted message into a delivery failure.
 
-For Umbraco 17/18, expires is treated as a cancellation deadline from the start of the send, not a queued-mail TTL. Umbraco 18 also uses Smtp.EmailExpiration when expires is omitted. Network timeout or cancellation can happen after remote acceptance, so delivery status may be unknown. There is no automatic retry or background queue.
+For Umbraco 17/18/19, expires is treated as a cancellation deadline from the start of the send, not a queued-mail TTL. Umbraco 18/19 also uses Smtp.EmailExpiration when expires is omitted. Network timeout or cancellation can happen after remote acceptance, so delivery status may be unknown. There is no automatic retry or background queue.
 
 For 401/authentication errors check credential expiry, tenant/client IDs, certificate access and token resource. For 403/SMTP authorization errors check mailbox scope, Send As rights and protocol policy. Graph 429/503 failures propagate without retries. Never add blanket retry around sends without accounting for duplicates.
 

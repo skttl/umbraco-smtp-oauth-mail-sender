@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using MimeKit;
 using Moq;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Mail;
 using Umbraco.Cms.Core.Models.Email;
 using Umbraco.Cms.Core.Notifications;
 using MailKit;
@@ -47,7 +48,11 @@ public class SenderTests
             .ReturnsAsync("accepted");
         client.Setup(x => x.DisconnectAsync(true, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var sender = new EmailSender(Microsoft.Extensions.Options.Options.Create(Options()), Mock.Of<IEventAggregator>(), credential, () => client.Object);
+#if UMBRACO_19
+        Assert.True(sender.IsEmailConfigured());
+#else
         Assert.True(sender.CanSendRequiredEmail());
+#endif
         await sender.SendAsync(Message(), "test");
         Assert.Equal("smtp.office365.com", host); Assert.Equal(587, port); Assert.Equal(SecureSocketOptions.StartTls, security);
         Assert.Equal("user=sender@example.com\u0001auth=Bearer access-token\u0001\u0001", authentication);
@@ -86,6 +91,83 @@ public class SenderTests
         Assert.Equal("password-reset", emailType); Assert.Equal("Body", notification.Body);
         Assert.Equal(handled ? 0 : 1, connections);
     }
+#if UMBRACO_18 || UMBRACO_19
+    [Fact]
+    public async Task ConfiguredExpirationAppliesWhenDeadlineIsOmitted()
+    {
+        var options = Options();
+        options.EmailExpiration = TimeSpan.Zero;
+        var calls = 0;
+        var sender = new EmailSender(Microsoft.Extensions.Options.Options.Create(options), Mock.Of<IEventAggregator>(), new Credential(), () => { calls++; return Mock.Of<ISmtpClient>(); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender.SendAsync(Message(), "test"));
+        Assert.Equal(0, calls);
+    }
+#endif
+#if UMBRACO_19
+    [Theory]
+    [InlineData("none")]
+    [InlineData("connect")]
+    [InlineData("authenticate")]
+    public async Task AvailabilityChecksTransportWithoutSending(string failure)
+    {
+        var client = new Mock<ISmtpClient>();
+        client.Setup(x => x.ConnectAsync("smtp.office365.com", 587, SecureSocketOptions.StartTls, It.IsAny<CancellationToken>()))
+            .Returns(failure == "connect" ? Task.FromException(new IOException("unreachable")) : Task.CompletedTask);
+        client.Setup(x => x.AuthenticateAsync(It.IsAny<SaslMechanismOAuth2>(), It.IsAny<CancellationToken>()))
+            .Returns(failure == "authenticate" ? Task.FromException(new AuthenticationException("denied")) : Task.CompletedTask);
+        client.Setup(x => x.DisconnectAsync(true, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        IEmailSender sender = new EmailSender(Microsoft.Extensions.Options.Options.Create(Options()), Mock.Of<IEventAggregator>(), new Credential(), () => client.Object);
+        Assert.True(sender.IsEmailConfigured());
+        client.VerifyNoOtherCalls();
+        Assert.Equal(failure == "none", await sender.IsEmailAvailableAsync());
+        client.Verify(x => x.ConnectAsync("smtp.office365.com", 587, SecureSocketOptions.StartTls, It.IsAny<CancellationToken>()), Times.Once);
+        if (failure != "connect")
+            client.Verify(x => x.AuthenticateAsync(It.IsAny<SaslMechanismOAuth2>(), It.IsAny<CancellationToken>()), Times.Once);
+        if (failure == "none")
+            client.Verify(x => x.DisconnectAsync(true, It.IsAny<CancellationToken>()), Times.Once);
+        client.Verify(x => x.Dispose(), Times.Once);
+        client.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task AvailabilityHonorsCallerCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var calls = 0;
+        IEmailSender sender = new EmailSender(Microsoft.Extensions.Options.Options.Create(Options()), Mock.Of<IEventAggregator>(), new Credential(), () => { calls++; return Mock.Of<ISmtpClient>(); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender.IsEmailAvailableAsync(cancellation.Token));
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task AvailabilityReturnsFalseWhenTokenAcquisitionFails()
+    {
+        var credential = new Mock<TokenCredential>();
+        credential.Setup(x => x.GetTokenAsync(It.IsAny<TokenRequestContext>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Azure.Identity.AuthenticationFailedException("denied"));
+        var calls = 0;
+        IEmailSender sender = new EmailSender(Microsoft.Extensions.Options.Options.Create(Options()), Mock.Of<IEventAggregator>(), credential.Object, () => { calls++; return Mock.Of<ISmtpClient>(); });
+        Assert.False(await sender.IsEmailAvailableAsync());
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task AvailabilityPropagatesCancellationDuringConnect()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var client = new Mock<ISmtpClient>();
+        client.Setup(x => x.ConnectAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<SecureSocketOptions>(), It.IsAny<CancellationToken>()))
+            .Returns<string, int, SecureSocketOptions, CancellationToken>((host, port, security, token) =>
+            {
+                cancellation.Cancel();
+                return Task.FromCanceled(token);
+            });
+        IEmailSender sender = new EmailSender(Microsoft.Extensions.Options.Options.Create(Options()), Mock.Of<IEventAggregator>(), new Credential(), () => client.Object);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender.IsEmailAvailableAsync(cancellation.Token));
+        client.Verify(x => x.Dispose(), Times.Once);
+    }
+#endif
 #if !UMBRACO_13
     [Fact]
     public async Task ExpiredMessageDoesNotReachTransport()
