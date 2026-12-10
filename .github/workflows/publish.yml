@@ -20,16 +20,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! "$GITHUB_REF_NAME" =~ ^v(13|17|18|19)\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-            echo "Expected a version tag such as v19.0.0-rc1" >&2
+            echo "Expected a version tag such as v19.0.0" >&2
             exit 1
           fi
           major="${BASH_REMATCH[1]}"
           branch="v$major/main"
           if [[ "$major" == 19 ]]; then branch=main; fi
-          if [[ "$major" == 19 && "$GITHUB_REF_NAME" != *-* ]]; then
-            echo "Umbraco 19 still depends on a release candidate; use a prerelease package tag" >&2
-            exit 1
-          fi
           git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/$branch"
           declared=$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("Directory.Build.props").findtext("PropertyGroup/UmbracoMajor"))')
           if [[ "$declared" != "$major" ]]; then

@@ -25,7 +25,7 @@ Use the .NET 11 SDK, with the .NET 10 runtime for the 17/18 lines and the .NET 8
 dotnet restore Umbraco.Community.SmtpOAuthMailSender.slnx --configfile NuGet.Config
 dotnet test Umbraco.Community.SmtpOAuthMailSender.slnx -c Release --no-restore
 dotnet pack src/Umbraco.Community.SmtpOAuthMailSender/Umbraco.Community.SmtpOAuthMailSender.csproj -c Release --no-restore -o artifacts
-python scripts/verify-package.py artifacts/Umbraco.Community.SmtpOAuthMailSender.19.0.0-rc1.nupkg 19.0.0-rc1
+python scripts/verify-package.py artifacts/Umbraco.Community.SmtpOAuthMailSender.19.0.0.nupkg 19.0.0
 ```
 
 Tests use fake credentials and HTTP/SMTP boundaries; they do not require or contact a Microsoft tenant. Run a real acceptance send in the target environment before production rollout. Never check credentials into fixtures.
@@ -36,9 +36,9 @@ main targets Umbraco 19 RC, v18/main targets 18, v17/main targets 17 and v13/mai
 
 CI checks all four majors on Windows and Linux. Before publishing, create a GitHub environment named release with NUGET_USER set to the NuGet owner's account name. Configure NuGet trusted publishing for owner skttl, repository umbraco-smtp-oauth-mail-sender, workflow publish.yml, environment release. No long-lived NuGet API key is stored.
 
-Tag the relevant branch with v13.0.0, v17.0.0, v18.0.0 or v19.0.0-rc1. The workflow verifies branch ancestry, declared branch major, tests, package identity, dependency range and included assets before using GitHub OIDC to publish. Do not reuse a version NuGet has accepted.
+Tag the relevant branch with v13.0.0, v17.0.0, v18.0.0 or v19.0.0. The workflow verifies branch ancestry, declared branch major, tests, package identity, dependency range and included assets before using GitHub OIDC to publish. Do not reuse a version NuGet has accepted.
 
-The v19 line requires prerelease tags while it depends on the RC. Before publishing a stable v19 release, raise the dependency lower bound to 19.0.0, remove the prerelease default and release guard, and update package verification.
+The v19 line targets Umbraco 19.0.0 and .NET 11.
 
 No repository, remote or release tag is created by installing this package. [Design](docs/design.md) records the implementation scope.
 

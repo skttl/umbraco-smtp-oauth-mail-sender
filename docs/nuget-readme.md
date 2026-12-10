@@ -13,10 +13,10 @@ Choose a version matching Umbraco:
 | 13 | 13.x.x | .NET 8 | [13.0.0,14.0.0) |
 | 17 | 17.x.x | .NET 10 | [17.0.0,18.0.0) |
 | 18 | 18.x.x | .NET 10 | [18.0.0,19.0.0) |
-| 19 RC | 19.0.0-rc1 | .NET 11 | [19.0.0-rc1,20.0.0) |
+| 19 | 19.0.0 | .NET 11 | [19.0.0,20.0.0) |
 
 ```sh
-dotnet add package Umbraco.Community.SmtpOAuthMailSender --version 19.0.0-rc1
+dotnet add package Umbraco.Community.SmtpOAuthMailSender --version 19.0.0
 ```
 
 Installation requires no Program.cs changes. The composer activates this sender only when `Umbraco:CMS:Global:Smtp:OAuth` exists. Without that section, Umbraco's existing sender remains registered. Configure only one of Graph and OAuth. NuGet may warn rather than reject an incompatible version when the application directly overrides dependencies.

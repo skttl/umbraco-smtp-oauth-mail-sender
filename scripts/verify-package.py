@@ -13,7 +13,7 @@ def verify(package, version):
     major = int(match[1])
     expected_range = f"[{major}.0.0,{major + 1}.0.0)"
     if major == 19:
-        expected_range = "[19.0.0-rc1,20.0.0)"
+        expected_range = "[19.0.0,20.0.0)"
     package_id = "Umbraco.Community.SmtpOAuthMailSender"
     with zipfile.ZipFile(package) as archive:
         nuspec = [name for name in archive.namelist() if name.endswith(".nuspec")]

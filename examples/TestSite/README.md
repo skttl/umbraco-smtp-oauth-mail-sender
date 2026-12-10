@@ -2,7 +2,7 @@
 
 This is a real Umbraco site with a project reference to the local package. It is development tooling, is not packed or published, and contains no admin account or mail credentials.
 
-Requires the .NET 11 SDK. The default site uses Umbraco 19.0.0-rc1. From the repository root:
+Requires the .NET 11 SDK. The default site uses Umbraco 19.0.0. From the repository root:
 
 ```sh
 dotnet restore --configfile NuGet.Config
